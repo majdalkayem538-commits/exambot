@@ -1,0 +1,5 @@
+.env
+*.db
+*.pickle
+__pycache__/
+venv/
