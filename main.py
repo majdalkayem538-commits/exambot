@@ -16,6 +16,7 @@
   teacher.py       ← شغل المدرّس (القبول، الرفع)
   stats.py         ← الإحصائيات، إيقاف/إرجاع اشتراك طالب، ومدة الحذف التلقائي
   pdf_images.py    ← تحويل PDF لصور
+  backup.py        ← نسخة احتياطية يومية الساعة 3 الفجر (وبأمر /backup)
   protect.py       ← حماية الملفات: علامة مائية لكل طالب، صور مغطّاة، حذف تلقائي
 
 التشغيل:  python main.py
@@ -32,6 +33,7 @@ from telegram.constants import ParseMode
 from telegram.ext import (Application, CallbackQueryHandler, CommandHandler, ContextTypes, Defaults, MessageHandler,
                           PicklePersistence, filters)
 
+from backup import BACKUP_TIME, backup_cmd, backup_job
 from common import cancel_cmd, fallback_text, menu_router, noop, start
 from config import BOT_TOKEN, OWNER_ID, STATE_PATH, log
 from database import init_db
@@ -86,7 +88,7 @@ def build_app() -> Application:
         .post_init(set_commands)
         .build()
     )
-    private = filters.ChatType.PRIVATE
+    private = filters.ChatType.PRIVATE & filters.UpdateType.MESSAGE  # رسائل جديدة بس (مو تعديل رسالة قديمة)
 
     # صاحب البوت لما يكون عم يكتب اسم مادة أو ID (بيوقف هون إذا كان منستنى منه شي)
     app.add_handler(MessageHandler(private & OWNER & filters.TEXT & ~filters.COMMAND & ~MENU_FILTER, owner_text), group=-1)
@@ -112,6 +114,7 @@ def build_app() -> Application:
     app.add_handler(CommandHandler("pending", pending_cmd, filters=private & ADMINS))
     app.add_handler(CommandHandler("stats", stats_cmd, filters=private & STATS_VIEWERS))
     app.add_handler(CommandHandler("subjects", manage_cmd, filters=private & OWNER))
+    app.add_handler(CommandHandler("backup", backup_cmd, filters=private & OWNER))
     app.add_handler(MessageHandler(private & ADMINS & (filters.Document.ALL | filters.PHOTO | filters.VIDEO), admin_file))
 
     app.add_handler(MessageHandler(private & ~ADMINS & (filters.PHOTO | filters.Document.ALL | filters.VIDEO), student_media))
@@ -121,6 +124,8 @@ def build_app() -> Application:
     app.add_error_handler(on_error)
     # الحذف التلقائي: كل دقيقة منحذف الرسائل يلي خلصت مدتها
     app.job_queue.run_repeating(run_autodelete, interval=60, first=15, name="autodelete")
+    # نسخة احتياطية كل يوم الساعة 3 الفجر (بتوقيت TIMEZONE)، بتنبعت لصاحب البوت
+    app.job_queue.run_daily(backup_job, time=BACKUP_TIME, name="daily-backup")
     return app
 
 
