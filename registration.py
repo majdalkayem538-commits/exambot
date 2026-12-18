@@ -180,7 +180,7 @@ async def menu_exit(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
 
 
 def build_registration_handler() -> ConversationHandler:
-    private = filters.ChatType.PRIVATE
+    private = filters.ChatType.PRIVATE & filters.UpdateType.MESSAGE  # رسائل جديدة بس (مو تعديل رسالة قديمة)
     return ConversationHandler(
         entry_points=[
             CommandHandler("register", reg_begin, filters=private),
